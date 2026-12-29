@@ -5,48 +5,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>데얼스 오프라인 매장 재고</title>
 <style>
-:root{--navy:#1f2a44;--blue:#3b6fd4;--soft:#eef2f9;--line:#d5dbe8;--hi:#fff3b0}
+:root{--navy:#1f2a44;--blue:#3b6fd4;--soft:#eef2f9;--line:#d5dbe8;--hi:#fff3b0;--hh:96px}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#222;background:#f5f7fb}
-header{background:var(--navy);color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-header h1{font-size:17px;margin:0 8px 0 0;white-space:nowrap}
-.box{display:flex;flex-direction:column;gap:2px}
+header{background:var(--navy);color:#fff;padding:10px 16px;display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0 8px 6px 0;white-space:nowrap}
+.box{display:flex;flex-direction:column;gap:2px;flex:0 1 300px;min-width:0}
 .box label{font-size:11px;color:#b8c3dd}
-.box input{padding:9px 12px;font-size:16px;border:2px solid transparent;border-radius:6px;min-width:260px}
+.inrow{display:flex;gap:6px}
+.box input{padding:10px 12px;font-size:16px;border:2px solid transparent;border-radius:6px;width:100%;min-width:0}
 #bc{border-color:#ffd54a}
 #bc:focus{outline:none;border-color:#fff;box-shadow:0 0 0 3px #ffd54a}
 #q:focus{outline:none;box-shadow:0 0 0 3px #8fb0ff}
-.meta{margin-left:auto;font-size:12px;color:#b8c3dd;display:flex;gap:8px;align-items:center}
-button{cursor:pointer;border:0;border-radius:6px;padding:7px 12px;font-size:13px;background:#fff;color:var(--navy)}
-main{padding:14px 16px;max-width:1500px;margin:0 auto}
+.meta{margin-left:auto;font-size:12px;color:#b8c3dd;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{cursor:pointer;border:0;border-radius:6px;padding:9px 12px;font-size:13px;background:#fff;color:var(--navy);min-height:38px}
+#kb{background:#ffd54a;padding:0 12px;font-size:18px}
+main{padding:14px 16px;max-width:1800px;margin:0 auto}
 #msg{margin:0 0 10px;padding:10px 12px;border-radius:6px;background:#fff;border:1px solid var(--line);display:none}
 #msg.err{background:#fdecea;border-color:#f3b8b2;color:#a8201a}
-.cols{display:grid;grid-template-columns:minmax(340px,430px) 1fr;gap:14px;align-items:start}
-@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.cols{display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:14px;align-items:start}
 .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
-.card h2{margin:0 0 4px;font-size:17px;line-height:1.35}
+.card h2{margin:0 0 4px;font-size:18px;line-height:1.35;word-break:keep-all}
 .sub{color:#667;font-size:13px;margin-bottom:10px}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th{background:var(--navy);color:#fff;font-weight:600;padding:8px;text-align:left;position:sticky;top:0}
-td{padding:7px 8px;border-bottom:1px solid #e6eaf3}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{background:var(--navy);color:#fff;font-weight:600;padding:9px 8px;text-align:left;position:sticky;top:0}
+td{padding:9px 8px;border-bottom:1px solid #e6eaf3}
 tbody tr:nth-child(even){background:#f8f9fd}
 .num{text-align:center;font-variant-numeric:tabular-nums}
 .zero{color:#b5bbc9}
 tr.scan td{background:var(--hi)!important;font-weight:700}
 .tot td{background:var(--soft);font-weight:700;border-top:2px solid #8fa0c0}
-.list{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.list{max-height:calc(100vh - var(--hh) - 60px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
 .list tbody tr{cursor:pointer}
 .list tbody tr:hover{background:#e4ecff!important}
-.chip{display:inline-block;background:var(--soft);border-radius:10px;padding:1px 8px;margin:1px 2px;font-size:12px;white-space:nowrap}
+.chip{display:inline-block;background:var(--soft);border-radius:10px;padding:2px 9px;margin:2px;font-size:13px;white-space:nowrap}
 .chip.z{color:#aab;background:#f3f4f8}
-.frame{width:100%;height:78vh;border:1px solid var(--line);border-radius:8px;background:#fff}
-.bar{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:13px;color:#556}
-a.btn{background:var(--blue);color:#fff;padding:6px 10px;border-radius:6px;text-decoration:none;font-size:13px}
+.frame{width:100%;height:calc(100vh - var(--hh) - 70px);min-height:520px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:13px;color:#556;flex-wrap:wrap}
+a.btn{background:var(--blue);color:#fff;padding:9px 12px;border-radius:6px;text-decoration:none;font-size:13px;white-space:nowrap}
 #login{max-width:380px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:24px;text-align:center}
-#login input{width:100%;padding:11px;font-size:16px;margin:12px 0;border:1px solid var(--line);border-radius:6px}
-#login button{background:var(--blue);color:#fff;width:100%;padding:11px;font-size:15px}
+#login input{width:100%;padding:12px;font-size:16px;margin:12px 0;border:1px solid var(--line);border-radius:6px}
+#login button{background:var(--blue);color:#fff;width:100%;padding:12px;font-size:15px}
 .hide{display:none!important}
 .empty{color:#889;padding:30px;text-align:center}
+
+/* 태블릿 세로 · 좁은 화면: 재고 표 위, 쇼핑몰 화면 아래 */
+@media(max-width:1000px){
+  .cols{grid-template-columns:minmax(0,1fr)}
+  .frame{height:80vh;height:80dvh;min-height:480px}
+  .list{max-height:none}
+  .box{flex:1 1 260px}
+}
+/* 휴대폰 */
+@media(max-width:640px){
+  header{padding:8px 10px;gap:8px}
+  header h1{font-size:15px;width:100%;margin:0}
+  .box{flex:1 1 100%}
+  .meta{margin-left:0;width:100%;justify-content:space-between}
+  main{padding:10px}
+  .card{padding:12px}
+  .frame{height:75vh;height:75dvh;min-height:420px}
+  .list{border:0;background:transparent}
+  table.rt thead{display:none}
+  table.rt,table.rt tbody,table.rt tr,table.rt td{display:block;width:100%}
+  table.rt tr{background:#fff!important;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;padding:8px 10px}
+  table.rt td{border:0;padding:3px 0}
+  table.rt td[data-l]::before{content:attr(data-l) " ";color:#889;font-size:12px}
+  table.rt td.num{text-align:left}
+}
 </style>
 </head>
 <body>
@@ -61,13 +88,13 @@ a.btn{background:var(--blue);color:#fff;padding:6px 10px;border-radius:6px;text-
 <div id="app" class="hide">
 <header>
   <h1>매장 재고 조회</h1>
-  <div class="box"><label>① 바코드 (이 칸을 클릭하고 스캔)</label><input id="bc" inputmode="none" autocomplete="off" placeholder="바코드 스캔"></div>
+  <div class="box"><label>① 바코드 (이 칸을 클릭하고 스캔)</label><div class="inrow"><input id="bc" inputmode="none" autocomplete="off" placeholder="바코드 스캔"><button id="kb" type="button" title="화면 키보드로 직접 입력">⌨</button></div></div>
   <div class="box"><label>② 상품 검색 (일부 단어만 입력)</label><input id="q" autocomplete="off" placeholder="예: 알바인 쇼츠, 릿지 비니, CDC"></div>
   <div class="meta"><span id="upd"></span><button id="refresh">재고 새로고침</button><button id="logout">로그아웃</button></div>
 </header>
 <main>
   <div id="msg"></div>
-  <div id="results" class="hide"><div class="sub" id="rinfo"></div><div class="list"><table><thead><tr><th>브랜드</th><th>상품명</th><th>상품코드</th><th>사이즈별 재고</th><th class="num">합계</th></tr></thead><tbody id="rbody"></tbody></table></div></div>
+  <div id="results" class="hide"><div class="sub" id="rinfo"></div><div class="list"><table class="rt"><thead><tr><th>브랜드</th><th>상품명</th><th>상품코드</th><th>사이즈별 재고</th><th class="num">합계</th></tr></thead><tbody id="rbody"></tbody></table></div></div>
   <div id="detail" class="cols hide">
     <div class="card"><h2 id="dname"></h2><div class="sub" id="dsub"></div>
       <table><thead><tr><th>사이즈</th><th class="num">재고</th><th>바코드</th></tr></thead><tbody id="dbody"></tbody></table></div>

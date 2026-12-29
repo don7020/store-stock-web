@@ -55,6 +55,7 @@ function scan(raw){
   if (!hit){ $('detail').classList.add('hide'); msg('등록되지 않은 바코드입니다: ' + code, true); return; }
   msg('');
   showDetail(hit.p, hit.size);
+  window.scrollTo({top: 0});
 }
 
 function search(q){
@@ -66,9 +67,9 @@ function search(q){
   $('results').classList.remove('hide');
   $('rinfo').textContent = `검색 결과 ${found.length}개` + (found.length > 200 ? ' (상위 200개만 표시)' : '');
   $('rbody').innerHTML = found.slice(0, 200).map((p, i) =>
-    `<tr data-i="${products.indexOf(p)}"><td>${esc(p.brand)}</td><td>${esc(p.name)}</td><td>${esc(p.code)}</td><td>${
+    `<tr data-i="${products.indexOf(p)}"><td data-l="브랜드">${esc(p.brand)}</td><td><b>${esc(p.name)}</b></td><td data-l="코드">${esc(p.code)}</td><td>${
       p.sizes.map(s => `<span class="chip ${s.stock ? '' : 'z'}">${esc(s.size)} ${s.stock === null ? '-' : s.stock}</span>`).join('')
-    }</td><td class="num">${p.total}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">검색 결과가 없습니다</td></tr>';
+    }</td><td class="num" data-l="합계">${p.total}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">검색 결과가 없습니다</td></tr>';
 }
 
 async function load(){
@@ -96,6 +97,7 @@ async function enter(){
     return;
   }
   $('app').classList.remove('hide');
+  fitHeader();
   $('bc').focus();
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get('b')) scan(h.get('b'));
@@ -103,6 +105,12 @@ async function enter(){
 }
 
 $('bc').addEventListener('keydown', e => { if (e.key === 'Enter'){ scan(e.target.value); e.target.value = ''; } });
+$('kb').addEventListener('click', () => {
+  const bc = $('bc'); const on = bc.getAttribute('inputmode') === 'none';
+  bc.setAttribute('inputmode', on ? 'numeric' : 'none'); bc.blur(); bc.focus();
+});
+function fitHeader(){ document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'); }
+window.addEventListener('resize', fitHeader);
 $('q').addEventListener('input', e => search(e.target.value));
 $('rbody').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (tr) showDetail(products[+tr.dataset.i]); });
 $('refresh').addEventListener('click', async () => { try { await load(); msg('재고를 새로 불러왔습니다.'); setTimeout(() => msg(''), 1500); } catch(e){ msg('새로고침 실패', true); } });
