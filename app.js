@@ -1,0 +1,114 @@
+// ▼ Apps Script 웹 앱 URL을 여기에 넣으세요 (비워 두면 로컬 테스트용 demo-data.json 을 읽습니다)
+const API_URL = '';
+
+const SIZE_ORDER = ['FREE','XXS','XS','S','M','L','XL','XXL','XXS / XS','XS / S','S / M','M / L','L / XL','XL / XXL','35/38','39/42','43/46'];
+const $ = id => document.getElementById(id);
+let products = [], byBarcode = new Map();
+
+function sizeRank(s){ const i = SIZE_ORDER.findIndex(x => x.toUpperCase() === String(s).toUpperCase()); return i < 0 ? 99 : i; }
+const num = v => (typeof v === 'number' ? v : (v === '' || v === '-' || v == null ? null : (isNaN(Number(v)) ? null : Number(v))));
+
+function build(rows){
+  const map = new Map(); byBarcode = new Map();
+  for (const r of rows){
+    const [barcode, brand, code, name, size, stock, url, , note, no] = r;
+    const key = brand + '|' + code;
+    if (!map.has(key)) map.set(key, {key, brand, code, name, url: url || '', no, sizes: []});
+    const p = map.get(key);
+    p.sizes.push({size, stock: num(stock), barcode, note});
+    byBarcode.set(String(barcode).trim(), {p, size});
+  }
+  products = [...map.values()];
+  for (const p of products){
+    p.sizes.sort((a,b) => sizeRank(a.size) - sizeRank(b.size) || String(a.size).localeCompare(b.size));
+    p.total = p.sizes.reduce((s,x) => s + (x.stock || 0), 0);
+    p.hay = (p.brand + ' ' + p.name + ' ' + p.code).toLowerCase();
+  }
+}
+
+function msg(t, err){ const m = $('msg'); m.textContent = t || ''; m.className = err ? 'err' : ''; m.style.display = t ? 'block' : 'none'; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cell = v => v === null ? '<span class="zero">-</span>' : (v === 0 ? '<span class="zero">0</span>' : v);
+
+function showDetail(p, scanSize){
+  $('results').classList.add('hide');
+  $('detail').classList.remove('hide');
+  $('dname').textContent = p.name;
+  $('dsub').textContent = p.brand + ' · ' + p.code;
+  $('dbody').innerHTML = p.sizes.map(s =>
+    `<tr class="${scanSize && s.size === scanSize ? 'scan' : ''}"><td>${esc(s.size)}${s.note ? ' <small title="'+esc(s.note)+'">ⓘ</small>' : ''}</td><td class="num">${cell(s.stock)}</td><td>${esc(s.barcode)}</td></tr>`
+  ).join('') + `<tr class="tot"><td>합계</td><td class="num">${p.total}</td><td></td></tr>`;
+  if (p.url){
+    $('frame').classList.remove('hide'); $('noUrl').classList.add('hide');
+    if ($('frame').getAttribute('src') !== p.url) $('frame').src = p.url;
+    $('open').href = p.url; $('open').classList.remove('hide');
+  } else {
+    $('frame').removeAttribute('src'); $('frame').classList.add('hide');
+    $('noUrl').classList.remove('hide'); $('open').classList.add('hide');
+  }
+}
+
+function scan(raw){
+  const code = String(raw).trim();
+  if (!code) return;
+  const hit = byBarcode.get(code);
+  if (!hit){ $('detail').classList.add('hide'); msg('등록되지 않은 바코드입니다: ' + code, true); return; }
+  msg('');
+  showDetail(hit.p, hit.size);
+}
+
+function search(q){
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length){ $('results').classList.add('hide'); return; }
+  msg('');
+  const found = products.filter(p => terms.every(t => p.hay.includes(t)));
+  $('detail').classList.add('hide');
+  $('results').classList.remove('hide');
+  $('rinfo').textContent = `검색 결과 ${found.length}개` + (found.length > 200 ? ' (상위 200개만 표시)' : '');
+  $('rbody').innerHTML = found.slice(0, 200).map((p, i) =>
+    `<tr data-i="${products.indexOf(p)}"><td>${esc(p.brand)}</td><td>${esc(p.name)}</td><td>${esc(p.code)}</td><td>${
+      p.sizes.map(s => `<span class="chip ${s.stock ? '' : 'z'}">${esc(s.size)} ${s.stock === null ? '-' : s.stock}</span>`).join('')
+    }</td><td class="num">${p.total}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">검색 결과가 없습니다</td></tr>';
+}
+
+async function load(){
+  let data;
+  if (API_URL){
+    const code = localStorage.getItem('stockCode') || '';
+    const res = await fetch(API_URL + '?code=' + encodeURIComponent(code));
+    data = await res.json();
+  } else {
+    data = await (await fetch('demo-data.json')).json();
+  }
+  if (!data.ok) throw new Error('unauthorized');
+  build(data.rows);
+  const d = new Date(data.updated);
+  $('upd').textContent = '재고 기준 ' + d.toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+}
+
+async function enter(){
+  $('login').classList.add('hide');
+  try { await load(); }
+  catch (e){
+    localStorage.removeItem('stockCode');
+    $('app').classList.add('hide'); $('login').classList.remove('hide');
+    $('lerr').textContent = API_URL ? '비밀번호가 맞지 않거나 불러오지 못했습니다.' : '데이터를 불러오지 못했습니다.';
+    return;
+  }
+  $('app').classList.remove('hide');
+  $('bc').focus();
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('b')) scan(h.get('b'));
+  else if (h.get('q')){ $('q').value = h.get('q'); search(h.get('q')); }
+}
+
+$('bc').addEventListener('keydown', e => { if (e.key === 'Enter'){ scan(e.target.value); e.target.value = ''; } });
+$('q').addEventListener('input', e => search(e.target.value));
+$('rbody').addEventListener('click', e => { const tr = e.target.closest('tr[data-i]'); if (tr) showDetail(products[+tr.dataset.i]); });
+$('refresh').addEventListener('click', async () => { try { await load(); msg('재고를 새로 불러왔습니다.'); setTimeout(() => msg(''), 1500); } catch(e){ msg('새로고침 실패', true); } });
+$('logout').addEventListener('click', () => { localStorage.removeItem('stockCode'); location.reload(); });
+$('go').addEventListener('click', () => { localStorage.setItem('stockCode', $('code').value.trim()); enter(); });
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
+setInterval(() => { if (!$('app').classList.contains('hide') && document.activeElement !== $('q')) load().catch(()=>{}); }, 180000);
+
+if (!API_URL || localStorage.getItem('stockCode')) enter(); else $('login').classList.remove('hide');
