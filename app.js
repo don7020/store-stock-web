@@ -3,7 +3,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyWJnwZo9KaZSA7TV_o3QV8
 
 const SIZE_ORDER = ['FREE','XXS','XS','S','M','L','XL','XXL','XXS / XS','XS / S','S / M','M / L','L / XL','XL / XXL','35/38','39/42','43/46'];
 const $ = id => document.getElementById(id);
-let products = [], byBarcode = new Map();
+let products = [], byBarcode = new Map(), locMap = {}, zones = [];
 
 function sizeRank(s){ const i = SIZE_ORDER.findIndex(x => x.toUpperCase() === String(s).toUpperCase()); return i < 0 ? 99 : i; }
 const num = v => (typeof v === 'number' ? v : (v === '' || v === '-' || v == null ? null : (isNaN(Number(v)) ? null : Number(v))));
@@ -29,7 +29,8 @@ function build(rows){
   for (const p of products){
     p.sizes.sort((a,b) => sizeRank(a.size) - sizeRank(b.size) || String(a.size).localeCompare(b.size));
     p.total = p.sizes.reduce((s,x) => s + (x.stock || 0), 0);
-    p.hay = (p.brand + ' ' + p.name + ' ' + p.code).toLowerCase();
+    p.hay = (p.brand + ' ' + p.name + ' ' + p.code + ' ' + (locMap[p.code] || []).join(' ')).toLowerCase();
+    p.locs = locMap[p.code] || [];
   }
 }
 
@@ -37,11 +38,14 @@ function msg(t, err){ const m = $('msg'); m.textContent = t || ''; m.className =
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cell = v => v === null ? '<span class="zero">-</span>' : (v === 0 ? '<span class="zero">0</span>' : v);
 
+let curP = null;
 function showDetail(p, scanSize){
   $('results').classList.add('hide');
   $('detail').classList.remove('hide');
   $('dname').textContent = p.name;
   $('dsub').textContent = p.brand + ' · ' + p.code;
+  curP = p; $('mvPanel').classList.add('hide'); $('mvPanel').innerHTML = '';
+  $('dloc').innerHTML = p.locs.map(l => '<span class="lc">'+esc(l)+'</span>').join(' ') || '<span class="lc none">위치 미등록</span>';
   $('dbody').innerHTML = p.sizes.map(s =>
     `<tr class="${scanSize && s.size === scanSize ? 'scan' : ''}"><td>${esc(s.size)}${s.note ? ' <small title="'+esc(s.note)+'">ⓘ</small>' : ''}</td><td class="num">${cell(s.stock)}</td><td>${esc(s.barcode)}</td></tr>`
   ).join('') + `<tr class="tot"><td>합계</td><td class="num">${p.total}</td><td></td></tr>`;
@@ -81,9 +85,9 @@ function search(q){
   $('results').classList.remove('hide');
   $('rinfo').textContent = `검색 결과 ${found.length}개` + (found.length > 200 ? ' (상위 200개만 표시)' : '');
   $('rbody').innerHTML = found.slice(0, 200).map((p, i) =>
-    `<tr data-i="${products.indexOf(p)}"><td data-l="브랜드">${esc(p.brand)}</td><td><b>${esc(p.name)}</b></td><td data-l="코드">${esc(p.code)}</td><td>${
+    `<tr data-i="${products.indexOf(p)}"><td data-l="브랜드">${esc(p.brand)}</td><td><b>${esc(p.name)}</b></td><td data-l="코드">${esc(p.code)}</td><td data-l="위치">${p.locs.map(l => '<span class="lc">'+esc(l)+'</span>').join(' ') || '<span class="lc none">-</span>'}</td><td>${
       p.sizes.map(s => `<span class="chip ${s.stock ? '' : 'z'}">${esc(s.size)} ${s.stock === null ? '-' : s.stock}</span>`).join('')
-    }</td><td class="num" data-l="합계">${p.total}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">검색 결과가 없습니다</td></tr>';
+    }</td><td class="num" data-l="합계">${p.total}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">검색 결과가 없습니다</td></tr>';
 }
 
 async function load(){
@@ -100,6 +104,7 @@ async function load(){
   apply(data);
 }
 function apply(data){
+  locMap = data.l || {}; zones = data.z || [];
   build(expand(data));
   const d = new Date(data.updated);
   $('upd').textContent = '재고 기준 ' + d.toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
@@ -138,6 +143,70 @@ $('kb').addEventListener('click', () => {
 });
 function fitHeader(){ document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'); }
 window.addEventListener('resize', fitHeader);
+
+// ===== 재고 이동 =====
+function seriesOf(p){
+  let n = p.name.startsWith(p.brand) ? p.name.slice(p.brand.length).trim() : p.name.trim();
+  return n.split(/\s+/)[0] || '';
+}
+let mvTo = '', mvZone = '';
+function openMove(){
+  const p = curP; if (!p) return;
+  const ser = seriesOf(p);
+  const list = products.filter(x => x.brand === p.brand && seriesOf(x) === ser)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  mvTo = ''; mvZone = '';
+  const zoneKeys = [...new Map(zones.map(z => [z[1], z[2]])).entries()];
+  $('mvPanel').classList.remove('hide');
+  $('mvPanel').innerHTML = `
+    <h3>① 같이 옮길 상품 <small style="font-weight:400;color:#778">(${esc(p.brand)} · "${esc(ser)}" 시리즈 ${list.length}개)</small></h3>
+    <div class="mvact" style="margin:0 0 6px"><button class="mvlink" id="mvAll" type="button">전체 선택</button><button class="mvlink" id="mvStock" type="button">재고 있는 것만</button><button class="mvlink" id="mvNone" type="button">전체 해제</button></div>
+    <div class="sl">${list.map(x => `<label class="it"><input type="checkbox" data-c="${esc(x.code)}" ${x === p || x.total > 0 ? 'checked' : ''}><span class="n">${esc(x.name.replace(p.brand, '').trim())}<br><small>${x.locs.length ? '현재 ' + esc(x.locs.join(', ')) : '위치 미등록'} · 재고 ${x.total}</small></span></label>`).join('')}</div>
+    <h3 style="margin-top:12px">② 옮길 위치</h3>
+    <div class="zn" id="mvZones">${zoneKeys.map(([k, n]) => `<button type="button" data-z="${esc(k)}">${esc(k)} · ${esc(n)}</button>`).join('')}</div>
+    <div class="cd" id="mvCodes"></div>
+    <div class="mvact"><input id="mvWho" placeholder="이름 (기록용)" value="${esc(localStorage.getItem('mvWho') || '')}" autocomplete="off"><button id="mvGo" type="button" disabled>이동</button><button class="mvlink" id="mvCancel" type="button">취소</button></div>
+    <div id="mvMsg" style="margin-top:6px;font-size:13px"></div>`;
+  $('mvPanel').scrollIntoView({block: 'nearest'});
+  const checks = () => [...$('mvPanel').querySelectorAll('input[type=checkbox]')];
+  const upd = () => { const n = checks().filter(c => c.checked).length;
+    $('mvGo').disabled = !(n && mvTo); $('mvGo').textContent = mvTo ? `${n}개 → ${mvTo} 이동` : '이동'; };
+  $('mvPanel').onclick = async e => {
+    const t = e.target;
+    if (t.id === 'mvAll'){ checks().forEach(c => c.checked = true); upd(); }
+    else if (t.id === 'mvNone'){ checks().forEach(c => c.checked = false); upd(); }
+    else if (t.id === 'mvStock'){ const byC = new Map(list.map(x => [x.code, x])); checks().forEach(c => c.checked = byC.get(c.dataset.c).total > 0 || byC.get(c.dataset.c) === p); upd(); }
+    else if (t.id === 'mvCancel'){ $('mvPanel').classList.add('hide'); }
+    else if (t.dataset.z){
+      mvZone = t.dataset.z; mvTo = '';
+      $('mvZones').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.z === mvZone));
+      $('mvCodes').innerHTML = zones.filter(z => z[1] === mvZone).map(z => `<button type="button" data-t="${esc(z[0])}">${esc(z[0])}</button>`).join('');
+      upd();
+    } else if (t.dataset.t){
+      mvTo = t.dataset.t;
+      $('mvCodes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === mvTo)); upd();
+    } else if (t.id === 'mvGo'){
+      const items = checks().filter(c => c.checked).map(c => c.dataset.c);
+      const who = $('mvWho').value.trim();
+      if (!who){ $('mvMsg').textContent = '이름을 입력해 주세요'; $('mvMsg').style.color = '#a8201a'; return; }
+      if (!confirm(`${items.length}개 상품을 ${mvTo} 로 이동합니다.\n(기존 위치는 지워집니다)`)) return;
+      localStorage.setItem('mvWho', who);
+      $('mvGo').disabled = true; $('mvMsg').style.color = '#445'; $('mvMsg').textContent = '이동 중…';
+      try {
+        const res = await fetch(API_URL + '?action=move&code=' + encodeURIComponent(localStorage.getItem('stockCode') || '') +
+          '&to=' + encodeURIComponent(mvTo) + '&who=' + encodeURIComponent(who) + '&items=' + encodeURIComponent(items.join(',')));
+        const r = await res.json();
+        if (!r.ok) throw new Error(r.error || '이동하지 못했습니다');
+        const key = p.key; await load();
+        const np = products.find(x => x.key === key); if (np) showDetail(np);
+        msg(`${r.moved}개 상품을 ${mvTo} 로 이동했습니다.`); setTimeout(() => msg(''), 3000);
+      } catch (err){ $('mvMsg').style.color = '#a8201a'; $('mvMsg').textContent = err.message; $('mvGo').disabled = false; }
+    }
+  };
+  $('mvPanel').onchange = upd;
+  upd();
+}
+$('mvBtn').addEventListener('click', openMove);
 
 // ===== 카메라로 바코드 스캔 (휴대폰·태블릿) =====
 let camStream = null, camStop = false, zxr = null;
