@@ -20,7 +20,13 @@ header h1{font-size:17px;margin:0 8px 6px 0;white-space:nowrap}
 #q:focus{outline:none;box-shadow:0 0 0 3px #8fb0ff}
 .meta{margin-left:auto;font-size:12px;color:#b8c3dd;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button{cursor:pointer;border:0;border-radius:6px;padding:9px 12px;font-size:13px;background:#fff;color:var(--navy);min-height:38px}
-#kb{background:#ffd54a;padding:0 12px;font-size:18px}
+#kb,#cam{background:#ffd54a;padding:0 12px;font-size:18px}
+#camBox{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
+#camBox.on{display:flex}
+#camBox video{flex:1;min-height:0;width:100%;object-fit:cover}
+#camBar{padding:12px;background:#111;color:#fff;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
+#camBar button{background:#fff;color:#111;padding:10px 16px;font-size:15px}
+#camGuide{position:absolute;left:10%;right:10%;top:35%;height:25%;border:3px solid #ffd54a;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
 main{padding:14px 16px;max-width:1800px;margin:0 auto}
 #msg{margin:0 0 10px;padding:10px 12px;border-radius:6px;background:#fff;border:1px solid var(--line);display:none}
 #msg.err{background:#fdecea;border-color:#f3b8b2;color:#a8201a}
@@ -88,7 +94,7 @@ a.btn{background:var(--blue);color:#fff;padding:9px 12px;border-radius:6px;text-
 <div id="app" class="hide">
 <header>
   <h1>매장 재고 조회</h1>
-  <div class="box"><label>① 바코드 (이 칸을 클릭하고 스캔)</label><div class="inrow"><input id="bc" inputmode="none" autocomplete="off" placeholder="바코드 스캔"><button id="kb" type="button" title="화면 키보드로 직접 입력">⌨</button></div></div>
+  <div class="box"><label>① 바코드 (이 칸을 클릭하고 스캔)</label><div class="inrow"><input id="bc" inputmode="none" autocomplete="off" placeholder="바코드 스캔"><button id="kb" type="button" title="화면 키보드로 직접 입력">⌨</button><button id="cam" type="button" title="카메라로 바코드 스캔">📷</button></div></div>
   <div class="box"><label>② 상품 검색 (일부 단어만 입력)</label><input id="q" autocomplete="off" placeholder="예: 알바인 쇼츠, 릿지 비니, CDC"></div>
   <div class="meta"><span id="upd"></span><button id="refresh">재고 새로고침</button><button id="logout">로그아웃</button></div>
 </header>
@@ -103,6 +109,7 @@ a.btn{background:var(--blue);color:#fff;padding:9px 12px;border-radius:6px;text-
   </div>
 </main>
 </div>
+<div id="camBox"><video id="camVideo" playsinline muted></video><div id="camGuide"></div><div id="camBar"><span id="camMsg">바코드를 노란 네모 안에 맞춰 주세요</span><button id="camClose" type="button">닫기</button></div></div>
 <script src="app.js"></script>
 </body>
 </html>

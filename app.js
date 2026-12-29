@@ -138,6 +138,58 @@ $('kb').addEventListener('click', () => {
 });
 function fitHeader(){ document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'); }
 window.addEventListener('resize', fitHeader);
+
+// ===== 카메라로 바코드 스캔 (휴대폰·태블릿) =====
+let camStream = null, camStop = false, zxr = null;
+function loadZXing(){
+  return new Promise((ok, no) => {
+    if (window.ZXing) return ok();
+    const sc = document.createElement('script');
+    sc.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
+    sc.onload = ok; sc.onerror = () => no(new Error('라이브러리를 불러오지 못했습니다'));
+    document.head.appendChild(sc);
+  });
+}
+function closeCam(){
+  camStop = true;
+  if (zxr){ try { zxr.reset(); } catch(e){} zxr = null; }
+  if (camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  $('camVideo').srcObject = null;
+  $('camBox').classList.remove('on');
+}
+async function openCam(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ msg('이 브라우저에서는 카메라를 쓸 수 없습니다', true); return; }
+  camStop = false; $('camMsg').textContent = '카메라를 켜는 중…'; $('camBox').classList.add('on');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+  } catch(e){
+    closeCam(); msg('카메라 권한이 필요합니다. 브라우저 주소창의 권한 설정에서 카메라를 허용해 주세요.', true); return;
+  }
+  const v = $('camVideo'); v.srcObject = camStream; await v.play().catch(() => {});
+  $('camMsg').textContent = '바코드를 노란 네모 안에 맞춰 주세요';
+  const done = code => { if (camStop) return; closeCam(); if (navigator.vibrate) navigator.vibrate(60); scan(code); };
+  if ('BarcodeDetector' in window){
+    const det = new BarcodeDetector({formats: ['ean_13','ean_8','upc_a','upc_e','code_128','code_39']});
+    const tick = async () => {
+      if (camStop) return;
+      try { const r = await det.detect(v); if (r.length){ done(r[0].rawValue); return; } } catch(e){}
+      setTimeout(tick, 150);
+    };
+    tick();
+  } else {
+    try { await loadZXing(); } catch(e){ closeCam(); msg(e.message, true); return; }
+    const reader = zxr = new ZXing.BrowserMultiFormatReader();
+    const tick = async () => {
+      if (camStop) return;
+      try { const r = await reader.decodeFromVideoElement(v); done(r.getText()); return; }
+      catch(e){ setTimeout(tick, 200); }
+    };
+    tick();
+  }
+}
+$('cam').addEventListener('click', openCam);
+$('camClose').addEventListener('click', closeCam);
+
 let qTimer;
 // 상품명 칸 값 끝에 바코드(숫자 8~14자리)가 붙어 있으면 {text, code} 로 분리
 function splitBarcode(v){
