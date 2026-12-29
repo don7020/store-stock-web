@@ -72,6 +72,20 @@ async function scan(raw){
   window.scrollTo({top: 0});
 }
 
+function search(q){
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length){ $('results').classList.add('hide'); return; }
+  msg('');
+  const found = products.filter(p => terms.every(t => p.hay.includes(t)));
+  $('detail').classList.add('hide');
+  $('results').classList.remove('hide');
+  $('rinfo').textContent = `검색 결과 ${found.length}개` + (found.length > 200 ? ' (상위 200개만 표시)' : '');
+  $('rbody').innerHTML = found.slice(0, 200).map((p, i) =>
+    `<tr data-i="${products.indexOf(p)}"><td data-l="브랜드">${esc(p.brand)}</td><td><b>${esc(p.name)}</b></td><td data-l="코드">${esc(p.code)}</td><td>${
+      p.sizes.map(s => `<span class="chip ${s.stock ? '' : 'z'}">${esc(s.size)} ${s.stock === null ? '-' : s.stock}</span>`).join('')
+    }</td><td class="num" data-l="합계">${p.total}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">검색 결과가 없습니다</td></tr>';
+}
+
 async function load(){
   let data;
   if (API_URL){
