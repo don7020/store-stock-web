@@ -24,13 +24,13 @@ function build_() {
   var last = sh.getLastRow();
   var p = [], r = [], idx = {};
   if (last >= 2) {
-    // A 바코드 B 브랜드 C 상품코드 D 상품명 E 사이즈 F 재고 G 상품URL H 이미지URL I 비고 J 상품번호
-    var v = sh.getRange(2, 1, last - 1, 10).getValues();
+    // A 바코드 B 브랜드 C 상품코드 D 상품명 E 사이즈 F 재고 G 상품URL H 이미지URL I 비고 J 상품번호 K 영문 제품명
+    var v = sh.getRange(2, 1, last - 1, 11).getValues();
     for (var i = 0; i < v.length; i++) {
       var x = v[i];
       if (x[0] === '') continue;
       var key = x[1] + '|' + x[2];
-      if (idx[key] === undefined) { idx[key] = p.length; p.push([x[1], x[2], x[3], String(x[9] || '')]); }
+      if (idx[key] === undefined) { idx[key] = p.length; p.push([x[1], x[2], x[3], String(x[9] || ''), String(x[10] || '')]); }
       var row = [String(x[0]), idx[key], String(x[4]), x[5]];
       if (x[8]) row.push(String(x[8]));
       r.push(row);
