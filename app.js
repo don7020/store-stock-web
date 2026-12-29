@@ -60,15 +60,22 @@ function showDetail(p, scanSize){
 }
 
 const digits = v => String(v).replace(/\D/g, '');
+// 12자리(UPC-A)와 13자리(앞에 0이 붙은 EAN-13) 표기 차이를 흡수해서 찾는다
+function findBc(code){
+  const d = digits(code);
+  return byBarcode.get(code) || byBarcode.get(d) ||
+    (d.length === 12 ? byBarcode.get('0' + d) : null) ||
+    (d.length === 13 && d[0] === '0' ? byBarcode.get(d.slice(1)) : null);
+}
 async function scan(raw){
   let code = String(raw).trim();
   if (!code) return;
-  let hit = byBarcode.get(code) || byBarcode.get(digits(code));
+  let hit = findBc(code);
   if (!hit){
     // 최신 재고를 한 번 받아 다시 확인(새로 추가된 바코드일 수 있음)
     msg('조회 중…');
     try { await load(); } catch(e){}
-    hit = byBarcode.get(code) || byBarcode.get(digits(code));
+    hit = findBc(code);
   }
   if (!hit){ $('detail').classList.add('hide'); msg('등록되지 않은 바코드입니다: ' + code, true); return; }
   msg('');
