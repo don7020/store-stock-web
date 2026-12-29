@@ -131,11 +131,25 @@ $('kb').addEventListener('click', () => {
 });
 function fitHeader(){ document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'); }
 window.addEventListener('resize', fitHeader);
+let qTimer;
 $('q').addEventListener('input', e => {
   const v = e.target.value.trim();
-  // 스캐너 입력이 상품명 칸으로 들어온 경우: 숫자 8~14자리면 바코드로 처리
-  if (/^\d{8,14}$/.test(v)){ e.target.value = ''; search(''); scan(v); $('bc').focus(); return; }
+  clearTimeout(qTimer);
+  // 스캐너 입력이 상품명 칸으로 들어온 경우: 입력이 멈춘 뒤 숫자 8~14자리면 바코드로 처리
+  if (/^\d{8,}$/.test(v)){
+    qTimer = setTimeout(() => {
+      const t = $('q').value.trim();
+      if (/^\d{8,14}$/.test(t)){ $('q').value = ''; search(''); scan(t); $('bc').focus(); }
+      else search(t);
+    }, 150);
+    return;
+  }
   search(e.target.value);
+});
+$('q').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && /^\d{8,14}$/.test(e.target.value.trim())){
+    clearTimeout(qTimer); const t = e.target.value.trim(); e.target.value = ''; search(''); scan(t); $('bc').focus();
+  }
 });
 // 입력 칸이 아닌 곳에서 키(스캐너 포함)가 눌리면 바코드 칸으로 보낸다
 document.addEventListener('keydown', e => {
