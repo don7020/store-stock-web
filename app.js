@@ -1,5 +1,5 @@
 // ▼ Apps Script 웹 앱 URL을 여기에 넣으세요 (비워 두면 로컬 테스트용 demo-data.json 을 읽습니다)
-const API_URL = '';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyWJnwZo9KaZSA7TV_o3QV8mztSnJbvy1G75Ite-MGCYWz3b8erenIRvJfbsFzSbBmDEQ/exec';
 
 const SIZE_ORDER = ['FREE','XXS','XS','S','M','L','XL','XXL','XXS / XS','XS / S','S / M','M / L','L / XL','XL / XXL','35/38','39/42','43/46'];
 const $ = id => document.getElementById(id);
