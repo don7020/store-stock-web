@@ -23,7 +23,7 @@ function build(rows){
     if (!map.has(key)) map.set(key, {key, brand, code, name, url: url || '', no, sizes: []});
     const p = map.get(key);
     p.sizes.push({size, stock: num(stock), barcode, note});
-    byBarcode.set(String(barcode).trim(), {p, size});
+    byBarcode.set(digits(barcode) || String(barcode).trim(), {p, size});
   }
   products = [...map.values()];
   for (const p of products){
@@ -55,28 +55,21 @@ function showDetail(p, scanSize){
   $('ftitle').textContent = direct ? '데얼스 아웃도어 상품 페이지' : '데얼스 아웃도어 검색 결과 (상품 페이지 직접 연결 없음 · 상품명으로 검색)';
 }
 
-function scan(raw){
-  const code = String(raw).trim();
+const digits = v => String(v).replace(/\D/g, '');
+async function scan(raw){
+  let code = String(raw).trim();
   if (!code) return;
-  const hit = byBarcode.get(code);
+  let hit = byBarcode.get(code) || byBarcode.get(digits(code));
+  if (!hit){
+    // 최신 재고를 한 번 받아 다시 확인(새로 추가된 바코드일 수 있음)
+    msg('조회 중…');
+    try { await load(); } catch(e){}
+    hit = byBarcode.get(code) || byBarcode.get(digits(code));
+  }
   if (!hit){ $('detail').classList.add('hide'); msg('등록되지 않은 바코드입니다: ' + code, true); return; }
   msg('');
   showDetail(hit.p, hit.size);
   window.scrollTo({top: 0});
-}
-
-function search(q){
-  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!terms.length){ $('results').classList.add('hide'); return; }
-  msg('');
-  const found = products.filter(p => terms.every(t => p.hay.includes(t)));
-  $('detail').classList.add('hide');
-  $('results').classList.remove('hide');
-  $('rinfo').textContent = `검색 결과 ${found.length}개` + (found.length > 200 ? ' (상위 200개만 표시)' : '');
-  $('rbody').innerHTML = found.slice(0, 200).map((p, i) =>
-    `<tr data-i="${products.indexOf(p)}"><td data-l="브랜드">${esc(p.brand)}</td><td><b>${esc(p.name)}</b></td><td data-l="코드">${esc(p.code)}</td><td>${
-      p.sizes.map(s => `<span class="chip ${s.stock ? '' : 'z'}">${esc(s.size)} ${s.stock === null ? '-' : s.stock}</span>`).join('')
-    }</td><td class="num" data-l="합계">${p.total}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">검색 결과가 없습니다</td></tr>';
 }
 
 async function load(){
@@ -132,24 +125,30 @@ $('kb').addEventListener('click', () => {
 function fitHeader(){ document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'); }
 window.addEventListener('resize', fitHeader);
 let qTimer;
+// 상품명 칸 값 끝에 바코드(숫자 8~14자리)가 붙어 있으면 {text, code} 로 분리
+function splitBarcode(v){
+  const m = v.trim().match(/^(.*?)(\d{8,14})$/);
+  return m ? {text: m[1].trim(), code: m[2]} : null;
+}
+function takeBarcode(sp){
+  $('q').value = sp.text; search(sp.text); scan(sp.code); $('bc').focus();
+}
 $('q').addEventListener('input', e => {
-  const v = e.target.value.trim();
   clearTimeout(qTimer);
-  // 스캐너 입력이 상품명 칸으로 들어온 경우: 입력이 멈춘 뒤 숫자 8~14자리면 바코드로 처리
-  if (/^\d{8,}$/.test(v)){
+  if (/\d{8,}$/.test(e.target.value.trim())){
+    // 스캐너 입력은 매우 빠르므로 입력이 멈춘 뒤에 처리한다
     qTimer = setTimeout(() => {
-      const t = $('q').value.trim();
-      if (/^\d{8,14}$/.test(t)){ $('q').value = ''; search(''); scan(t); $('bc').focus(); }
-      else search(t);
+      const sp = splitBarcode($('q').value);
+      if (sp) takeBarcode(sp); else search($('q').value);
     }, 150);
     return;
   }
   search(e.target.value);
 });
 $('q').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && /^\d{8,14}$/.test(e.target.value.trim())){
-    clearTimeout(qTimer); const t = e.target.value.trim(); e.target.value = ''; search(''); scan(t); $('bc').focus();
-  }
+  if (e.key !== 'Enter') return;
+  const sp = splitBarcode(e.target.value);
+  if (sp){ clearTimeout(qTimer); takeBarcode(sp); }
 });
 // 입력 칸이 아닌 곳에서 키(스캐너 포함)가 눌리면 바코드 칸으로 보낸다
 document.addEventListener('keydown', e => {
