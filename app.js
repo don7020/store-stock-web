@@ -68,19 +68,17 @@ function findBc(code){
     (d.length === 13 && d[0] === '0' ? byBarcode.get(d.slice(1)) : null);
 }
 async function scan(raw){
-  let code = String(raw).trim();
+  const code = String(raw).trim();
   if (!code) return;
-  let hit = findBc(code);
-  if (!hit){
-    // 최신 재고를 한 번 받아 다시 확인(새로 추가된 바코드일 수 있음)
-    msg('조회 중…');
-    try { await load(); } catch(e){}
-    hit = findBc(code);
-  }
-  if (!hit){ $('detail').classList.add('hide'); msg('등록되지 않은 바코드입니다: ' + code, true); return; }
-  msg('');
-  showDetail(hit.p, hit.size);
-  window.scrollTo({top: 0});
+  const hit = findBc(code);
+  if (hit){ msg(''); showDetail(hit.p, hit.size); window.scrollTo({top: 0}); return; }
+  // 목록에 없으면 바로 안내하고, 새로 추가된 바코드일 수 있어 최신 재고를 뒤에서 받아 한 번 더 확인한다
+  $('detail').classList.add('hide');
+  msg('등록되지 않은 바코드입니다: ' + code + ' (최신 재고 확인 중…)', true);
+  try { await load(); } catch(e){}
+  const again = findBc(code);
+  if (again){ msg(''); showDetail(again.p, again.size); window.scrollTo({top: 0}); }
+  else msg('등록되지 않은 바코드입니다: ' + code, true);
 }
 
 function search(q){
@@ -221,7 +219,7 @@ function openMove(mode){
 $('mvBtn').addEventListener('click', () => openMove('one'));
 
 // ===== 카메라로 바코드 스캔 (휴대폰·태블릿) =====
-let camStream = null, camStop = false, zxr = null;
+let camStream = null, camStop = false, camTorch = false;
 function loadZXing(){
   return new Promise((ok, no) => {
     if (window.ZXing) return ok();
@@ -232,44 +230,70 @@ function loadZXing(){
   });
 }
 function closeCam(){
-  camStop = true;
-  if (zxr){ try { zxr.reset(); } catch(e){} zxr = null; }
+  camStop = true; camTorch = false;
   if (camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
   $('camVideo').srcObject = null;
   $('camBox').classList.remove('on');
+  $('camTorch').classList.add('hide');
 }
 async function openCam(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ msg('이 브라우저에서는 카메라를 쓸 수 없습니다', true); return; }
   camStop = false; $('camMsg').textContent = '카메라를 켜는 중…'; $('camBox').classList.add('on');
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+    camStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}, audio: false});
   } catch(e){
-    closeCam(); msg('카메라 권한이 필요합니다. 브라우저 주소창의 권한 설정에서 카메라를 허용해 주세요.', true); return;
+    closeCam(); msg('카메라 권한이 필요합니다. 브라우저 설정에서 카메라를 허용해 주세요.', true); return;
   }
+  // 연속 자동 초점, 손전등 지원 여부 확인(지원하는 기기에서만)
+  const track = camStream.getVideoTracks()[0];
+  try { await track.applyConstraints({advanced: [{focusMode: 'continuous'}]}); } catch(e){}
+  try {
+    const cap = track.getCapabilities ? track.getCapabilities() : {};
+    if (cap.torch) $('camTorch').classList.remove('hide');
+  } catch(e){}
   const v = $('camVideo'); v.srcObject = camStream; await v.play().catch(() => {});
   $('camMsg').textContent = '바코드를 노란 네모 안에 맞춰 주세요';
   const done = code => { if (camStop) return; closeCam(); if (navigator.vibrate) navigator.vibrate(60); scan(code); };
   if ('BarcodeDetector' in window){
-    const det = new BarcodeDetector({formats: ['ean_13','ean_8','upc_a','upc_e','code_128','code_39']});
+    const det = new BarcodeDetector({formats: ['ean_13', 'upc_a', 'ean_8']});
     const tick = async () => {
       if (camStop) return;
       try { const r = await det.detect(v); if (r.length){ done(r[0].rawValue); return; } } catch(e){}
-      setTimeout(tick, 150);
+      setTimeout(tick, 80);
     };
     tick();
   } else {
     try { await loadZXing(); } catch(e){ closeCam(); msg(e.message, true); return; }
-    const reader = zxr = new ZXing.BrowserMultiFormatReader();
-    const tick = async () => {
+    // 화면 가운데(노란 네모 근처)만 잘라 분석하고, 바코드 종류는 EAN-13/UPC-A/EAN-8로 한정
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.EAN_8]);
+    const reader = new ZXing.MultiFormatReader(); reader.setHints(hints);
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d', {willReadFrequently: true});
+    const tick = () => {
       if (camStop) return;
-      try { const r = await reader.decodeFromVideoElement(v); done(r.getText()); return; }
-      catch(e){ setTimeout(tick, 200); }
+      const vw = v.videoWidth, vh = v.videoHeight;
+      if (vw){
+        const sw = Math.round(vw * 0.9), sh = Math.round(vh * 0.4), sx = Math.round(vw * 0.05), sy = Math.round(vh * 0.3);
+        const scale = Math.min(1, 900 / sw);
+        cv.width = Math.round(sw * scale); cv.height = Math.round(sh * scale);
+        ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        try {
+          const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)));
+          const r = reader.decode(bmp); done(r.getText()); return;
+        } catch(e){}
+      }
+      setTimeout(tick, 60);
     };
     tick();
   }
 }
 $('cam').addEventListener('click', openCam);
 $('camClose').addEventListener('click', closeCam);
+$('camTorch').addEventListener('click', async () => {
+  const track = camStream && camStream.getVideoTracks()[0]; if (!track) return;
+  camTorch = !camTorch;
+  try { await track.applyConstraints({advanced: [{torch: camTorch}]}); $('camTorch').textContent = camTorch ? '🔦 끄기' : '🔦 켜기'; } catch(e){ camTorch = !camTorch; }
+});
 
 let qTimer;
 // 상품명 칸 값 끝에 바코드(숫자 8~14자리)가 붙어 있으면 {text, code} 로 분리
