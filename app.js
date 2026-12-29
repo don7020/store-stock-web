@@ -38,14 +38,14 @@ function showDetail(p, scanSize){
   $('dbody').innerHTML = p.sizes.map(s =>
     `<tr class="${scanSize && s.size === scanSize ? 'scan' : ''}"><td>${esc(s.size)}${s.note ? ' <small title="'+esc(s.note)+'">ⓘ</small>' : ''}</td><td class="num">${cell(s.stock)}</td><td>${esc(s.barcode)}</td></tr>`
   ).join('') + `<tr class="tot"><td>합계</td><td class="num">${p.total}</td><td></td></tr>`;
-  if (p.url){
-    $('frame').classList.remove('hide'); $('noUrl').classList.add('hide');
-    if ($('frame').getAttribute('src') !== p.url) $('frame').src = p.url;
-    $('open').href = p.url; $('open').classList.remove('hide');
-  } else {
-    $('frame').removeAttribute('src'); $('frame').classList.add('hide');
-    $('noUrl').classList.remove('hide'); $('open').classList.add('hide');
-  }
+  // 상품 페이지 연결이 있으면 그 페이지, 없으면 상품명(성별 표기 제외)으로 쇼핑몰 검색 결과를 보여 준다
+  const direct = !!p.url;
+  const url = direct ? p.url
+    : 'https://theresoutdoor.co/product/search.html?keyword=' + encodeURIComponent(p.name.replace(/\s+(공용|남성|여성)$/, ''));
+  $('frame').classList.remove('hide'); $('noUrl').classList.add('hide');
+  if ($('frame').getAttribute('src') !== url) $('frame').src = url;
+  $('open').href = url; $('open').classList.remove('hide');
+  $('ftitle').textContent = direct ? '데얼스 아웃도어 상품 페이지' : '데얼스 아웃도어 검색 결과 (상품 페이지 직접 연결 없음 · 상품명으로 검색)';
 }
 
 function scan(raw){
