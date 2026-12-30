@@ -253,12 +253,21 @@ async function openCam(){
   } catch(e){}
   const v = $('camVideo'); v.srcObject = camStream; await v.play().catch(() => {});
   $('camMsg').textContent = '바코드를 노란 네모 안에 맞춰 주세요';
-  const done = code => { if (camStop) return; closeCam(); if (navigator.vibrate) navigator.vibrate(60); scan(code); };
+  // 목록에 있는 바코드면 바로 확정. 목록에 없는 값은 잘못 읽었을 수 있으니 계속 읽고, 같은 값이 3번 나오면 그때 확정한다
+  const seen = {};
+  const done = code => {
+    if (camStop) return false;
+    if (!findBc(code)){
+      seen[code] = (seen[code] || 0) + 1;
+      if (seen[code] < 3){ $('camMsg').textContent = '다시 읽는 중… (' + code + ')'; return false; }
+    }
+    closeCam(); if (navigator.vibrate) navigator.vibrate(60); scan(code); return true;
+  };
   if ('BarcodeDetector' in window){
     const det = new BarcodeDetector({formats: ['ean_13', 'upc_a', 'ean_8']});
     const tick = async () => {
       if (camStop) return;
-      try { const r = await det.detect(v); if (r.length){ done(r[0].rawValue); return; } } catch(e){}
+      try { const r = await det.detect(v); if (r.length && done(r[0].rawValue)) return; } catch(e){}
       setTimeout(tick, 80);
     };
     tick();
@@ -279,7 +288,7 @@ async function openCam(){
         ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
         try {
           const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)));
-          const r = reader.decode(bmp); done(r.getText()); return;
+          const r = reader.decode(bmp); if (done(r.getText())) return;
         } catch(e){}
       }
       setTimeout(tick, 60);
