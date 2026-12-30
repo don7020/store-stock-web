@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>데얼스 스톡</title>
+<title>Theres Stock</title>
 <style>
 :root{--navy:#111;--accent:#FF5500;--blue:#111;--soft:#f1f1f1;--line:#ddd;--hi:#fff3b0;--hh:96px}
 *{box-sizing:border-box}
@@ -12,7 +12,7 @@ body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color
 header{background:var(--navy);color:#fff;padding:10px 16px;display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap;position:sticky;top:0;z-index:5}
 header h1{font-size:17px;margin:0 8px 6px 0;white-space:nowrap;display:flex;align-items:center;gap:8px}
 header h1 img{height:26px;width:auto;display:block}
-#qgo{background:#FF5500;color:#fff;font-weight:700;padding:0 16px}
+#qgo{background:#FF5500;color:#fff;font-weight:700;padding:0 16px;white-space:nowrap}
 .box{display:flex;flex-direction:column;gap:2px;flex:0 1 300px;min-width:0}
 .box label{font-size:11px;color:#bbb}
 .inrow{display:flex;gap:6px}
@@ -118,7 +118,7 @@ a.btn{background:var(--blue);color:#fff;padding:9px 12px;border-radius:6px;text-
 
 <div id="app" class="hide">
 <header>
-  <h1><img src="logo.png" alt="데얼스"><span>스톡</span></h1>
+  <h1><img src="logo.png" alt="데얼스"><span>Stock</span></h1>
   <div class="box"><label>① 바코드 (이 칸을 클릭하고 스캔)</label><div class="inrow"><input id="bc" inputmode="none" autocomplete="off" placeholder="바코드 스캔"><button id="kb" type="button" title="화면 키보드로 직접 입력">⌨</button><button id="cam" type="button" title="카메라로 바코드 스캔">📷</button></div></div>
   <div class="box"><label>② 상품 검색 (일부 단어만 입력)</label><div class="inrow"><input id="q" autocomplete="off" placeholder="예: 알바인 쇼츠, 릿지 비니, CDC"><button id="qgo" type="button">검색</button></div></div>
   <div class="meta"><span id="upd"></span><button id="refresh">재고 새로고침</button><button id="logout">로그아웃</button></div>
