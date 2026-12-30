@@ -316,6 +316,7 @@ $('q').addEventListener('input', e => {
   }
   search(e.target.value);
 });
+$('qgo').addEventListener('click', () => { clearTimeout(qTimer); const v = $('q').value; const sp = splitBarcode(v); if (sp) takeBarcode(sp); else search(v); });
 $('q').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const sp = splitBarcode(e.target.value);
